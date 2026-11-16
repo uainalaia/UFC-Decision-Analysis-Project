@@ -9,12 +9,12 @@ description = "Reproducible pre-fight tactical decision analysis under explicit 
 requires-python = ">=3.11"
 dependencies = [
   "numpy>=2.2,<3", "pandas>=2.2,<3", "scipy>=1.15,<2",
-  "scikit-learn>=1.6,<2", "streamlit>=1.49,<2", "plotly>=6.3,<7",
-  "pydantic>=2.11,<3"
+  "pydantic>=2.11,<3", "tzdata>=2025.1"
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.4,<9", "ruff>=0.12,<1"]
+local = ["scikit-learn>=1.6,<2", "streamlit>=1.49,<2", "plotly>=6.3,<7"]
+dev = ["pytest>=8.4,<9", "ruff>=0.12,<1", "scikit-learn>=1.6,<2", "streamlit>=1.49,<2", "plotly>=6.3,<7"]
 notebook = ["nbformat>=5.10,<6", "nbclient>=0.10,<1", "nbconvert>=7.16,<8", "ipykernel>=6.29,<8"]
 
 [tool.setuptools.packages.find]

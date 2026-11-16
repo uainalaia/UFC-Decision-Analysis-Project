@@ -1,6 +1,7 @@
 """Presentation tokens and licensed local fonts. No analytical parameters live here."""
 
 import base64
+import os
 from pathlib import Path
 
 TOKENS = {
@@ -27,7 +28,8 @@ PHASE_COLORS = {"Standing": "#46525C", "Clinch": "#7A8791", "Ground": "#BBC3CB"}
 
 
 def font_css(embed=False):
-    folder = Path(__file__).resolve().parents[2] / "app/static/fonts"
+    root = Path(os.environ.get("MMA_DECISION_LAB_ROOT", Path(__file__).resolve().parents[2]))
+    folder = root / "app/static/fonts"
     variants = [
         ("IBM Plex Sans", "IBMPlexSans-Regular.woff2", 400),
         ("IBM Plex Sans", "IBMPlexSans-SemiBold.woff2", 600),

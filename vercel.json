@@ -1,0 +1,18 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "buildCommand": "python scripts/prepare_web.py",
+  "outputDirectory": "public",
+  "functions": {
+    "api/index.py": {
+      "maxDuration": 60,
+      "includeFiles": "{src/mma_decision_lab/**,web/research/**,app/static/fonts/**}",
+      "excludeFiles": "{.venv/**,tmp/**,output/**,tests/**,notebooks/**,desktop/**,data/**,reports/**,models/**}"
+    }
+  },
+  "rewrites": [{"source": "/api/index", "destination": "/api/index.py"}],
+  "headers": [{"source": "/(.*)", "headers": [
+    {"key": "X-Content-Type-Options", "value": "nosniff"},
+    {"key": "Referrer-Policy", "value": "strict-origin-when-cross-origin"},
+    {"key": "X-Frame-Options", "value": "DENY"}
+  ]}]
+}

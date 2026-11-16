@@ -34,3 +34,20 @@ Thumbs.db
 *.jks
 *.keystore
 *.log
+
+# Local desktop builds and signing material.
+output/desktop/
+*.cer
+*.p7b
+*.p7c
+
+# Web build output and deployment state.
+public/
+.vercel/
+.taste-skill/
+.impeccable/
+node_modules/
+web/research/data/
+build/
+uv.lock
+.vercel

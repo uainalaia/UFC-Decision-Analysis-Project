@@ -76,3 +76,4 @@ st.divider()
 st.caption(
     f"Frozen snapshot {dataset.manifest['dataset_version']} · strictly earlier-date evidence · research prototype"
 )
+st.caption("Created by Omar · MMA Decision Lab · Desktop edition 1.0.0")

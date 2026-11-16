@@ -1,5 +1,24 @@
 # MMA Decision Lab
 
+## Nueva edición web guiada · Español
+
+La edición web 2.0 organiza el análisis en cinco pasos: elegir el combate, revisar la evidencia, plantear supuestos, comparar estrategias y guardar el registro. Explica utilidad esperada, simulación, arrepentimiento, sensibilidad, validación y árbol de decisión en el punto en que se utilizan. Los detalles avanzados se despliegan a petición.
+
+Utiliza el mismo motor numérico del proyecto. El modelo histórico preparado tiene corte fijo en 2018-10-06; otras fechas se exploran con una probabilidad de partida explícitamente asumida. La web admite hasta 10 000 simulaciones por solicitud. Las opciones de reentrenamiento e importación de archivos siguen disponibles en la edición local de investigación descrita abajo.
+
+Para ejecutar la nueva web localmente, instala las dependencias principales y prepara los recursos públicos verificados:
+
+```powershell
+.venv/Scripts/python.exe scripts/prepare_web.py
+.venv/Scripts/python.exe scripts/serve_web.py
+```
+
+Abre `http://127.0.0.1:8510/`. La configuración de Vercel está en `vercel.json`; el adaptador Python está en `api/` y la interfaz en `web/`. El proceso de preparación obtiene el archivo público fijado por SHA-256; los CSV originales continúan excluidos de Git. Los informes web HTML y ZIP incluyen gráficos SVG y fuentes locales, sin depender de Internet para su lectura. Para instalar desde cero solo la web: `pip install -r requirements.txt`; para entrenar y usar Streamlit: `pip install -e ".[local]"`.
+
+La guía PDF de 20 páginas documenta la edición local anterior; el recorrido web incorpora sus propias explicaciones.
+
+## Edición local de investigación
+
 **A working local research beta for pre-fight tactical decision analysis.** Python 3.11+, Streamlit, Pandas, NumPy, SciPy, scikit-learn, Plotly and Pydantic. English interface. Independent academic research prototype for SIE 422/522; not affiliated with or endorsed by UFC.
 
 The application connects real earlier-date fight histories to a symmetric logistic forecast, then compares three **hypothetical, static** tactical priorities through an executable decision tree, expected utility, Monte Carlo integration and sensitivity analysis. Tactical effects are assumptions, not identified causal effects. The default effects are neutral. Weak forecasting evidence and unstable rankings produce **no robust tactical preference**.
@@ -9,6 +28,8 @@ The application connects real earlier-date fight histories to a symmetric logist
 **[Guía visual en español (PDF, 20 páginas)](output/pdf/MMA_Decision_Lab_Guia_Visual_de_Uso.pdf)** - capturas reales, pasos de uso, interpretación, glosario y guion de presentación.
 
 ## Run locally
+
+For the Windows desktop edition, installation, bundled resources and signing, see [Desktop edition](docs/DESKTOP.md). Desktop installers are generated locally in `output/desktop/` and are not included in Git.
 
 After completing the clean installation below, start the app in PowerShell from the project directory:
 
@@ -86,4 +107,4 @@ This is a functional research beta, not a validated coaching prescription. Publi
 - [Limitations](docs/LIMITATIONS.md)
 - [Development log](docs/DEVELOPMENT_LOG.md)
 
-Deployment, adaptive coaching, Markov-state reconstruction, causal effect estimation and additional predictive models are outside this beta. No wagering features are included.
+Adaptive coaching, Markov-state reconstruction, causal effect estimation and additional predictive models remain outside this beta. No wagering features are included.

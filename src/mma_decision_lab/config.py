@@ -1,8 +1,9 @@
+import os
 from pathlib import Path
 
 from .theme import POLICY_COLORS
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(os.environ.get("MMA_DECISION_LAB_ROOT", Path(__file__).resolve().parents[2]))
 VERSION = "0.1.0"
 FEATURE_VERSION = "strict-date-v1"
 MIN_HISTORY = 2

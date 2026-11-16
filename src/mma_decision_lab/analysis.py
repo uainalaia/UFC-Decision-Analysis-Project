@@ -38,6 +38,7 @@ def analyze(
     baseline=None,
     manual_p0=None,
     modified_at="Initial defaults or CLI configuration",
+    runtime_packages=None,
 ):
     a = build_fighter_profile(dataset, context.fighter_a_id, context.reference_date)
     b = build_fighter_profile(dataset, context.fighter_b_id, context.reference_date)
@@ -108,13 +109,17 @@ def analyze(
             "packages": {
                 name: version(name)
                 for name in (
-                    "numpy",
-                    "pandas",
-                    "scipy",
-                    "scikit-learn",
-                    "plotly",
-                    "streamlit",
-                    "pydantic",
+                    runtime_packages
+                    if runtime_packages is not None
+                    else (
+                        "numpy",
+                        "pandas",
+                        "scipy",
+                        "scikit-learn",
+                        "plotly",
+                        "streamlit",
+                        "pydantic",
+                    )
                 )
             },
         },

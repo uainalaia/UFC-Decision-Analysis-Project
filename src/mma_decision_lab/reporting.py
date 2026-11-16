@@ -10,7 +10,6 @@ from html import escape
 import numpy as np
 import pandas as pd
 
-from .charts import decision_regions, sensitivity_lines, utility_intervals
 from .config import REFERENCES
 from .decision import POLICIES
 from .theme import font_css, shared_styles
@@ -163,6 +162,8 @@ def _conclusion(result):
 
 
 def html_report(result):
+    from .charts import decision_regions, sensitivity_lines, utility_intervals
+
     """Render one immutable analysis record; never invent an analysis timestamp."""
     names = [escape(n) for n in result["names"]]
     context = result["context"]
