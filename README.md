@@ -1,110 +1,110 @@
 # MMA Decision Lab
 
-## Nueva edición web guiada · Español
+An educational decision-support tool for comparing MMA tactical priorities under explicit assumptions. Created by **Omar** for SIE 422. The current web edition guides users through five steps in Spanish, with explanations of each decision-analysis concept.
 
-La edición web 2.0 organiza el análisis en cinco pasos: elegir el combate, revisar la evidencia, plantear supuestos, comparar estrategias y guardar el registro. Explica utilidad esperada, simulación, arrepentimiento, sensibilidad, validación y árbol de decisión en el punto en que se utilizan. Los detalles avanzados se despliegan a petición.
+**[Open MMA Lab](https://mma-lab.vercel.app)** · **[One-page project update (English PDF)](output/pdf/MMA_Lab_Project_Progress_Brief.pdf)** · **[Web guide and setup](docs/WEB.md)**
 
-Utiliza el mismo motor numérico del proyecto. El modelo histórico preparado tiene corte fijo en 2018-10-06; otras fechas se exploran con una probabilidad de partida explícitamente asumida. La web admite hasta 10 000 simulaciones por solicitud. Las opciones de reentrenamiento e importación de archivos siguen disponibles en la edición local de investigación descrita abajo.
+![Current guided web: choose a matchup](docs/screenshots/web-matchup.png)
 
-Para ejecutar la nueva web localmente, instala las dependencias principales y prepara los recursos públicos verificados:
+## What the system does
 
-```powershell
-.venv/Scripts/python.exe scripts/prepare_web.py
-.venv/Scripts/python.exe scripts/serve_web.py
-```
+The lab combines strictly earlier-date fighter evidence, a logistic baseline forecast and user-declared tactical effects to compare three static plans: **striking priority, grappling priority and balanced priority**. It calculates expected utility, shared-draw Monte Carlo uncertainty, regret and sensitivity, then preserves the research record in HTML, CSV, JSON or ZIP.
 
-Abre `http://127.0.0.1:8510/`. La configuración de Vercel está en `vercel.json`; el adaptador Python está en `api/` y la interfaz en `web/`. El proceso de preparación obtiene el archivo público fijado por SHA-256; los CSV originales continúan excluidos de Git. Los informes web HTML y ZIP incluyen gráficos SVG y fuentes locales, sin depender de Internet para su lectura. Para instalar desde cero solo la web: `pip install -r requirements.txt`; para entrenar y usar Streamlit: `pip install -e ".[local]"`.
+Tactical effects are assumptions, not identified causal effects. A higher average does not automatically justify a recommendation. If the evidence and robustness criteria are not met, the system reports **no robust tactical preference**.
 
-La guía PDF de 20 páginas documenta la edición local anterior; el recorrido web incorpora sus propias explicaciones.
+## The five-step workflow
 
-## Edición local de investigación
+| Step | What you do | Decision-analysis concept |
+|---|---|---|
+| 1. Choose the matchup | Select the focal fighter, opponent, division and scheduled rounds. | Decision context and evidence cutoff |
+| 2. Review the evidence | Compare sample sizes and earlier-date rates. | Observations versus estimates |
+| 3. Declare assumptions | Compare three allocations and set tactical effects and uncertainty. | Alternatives, scenarios and chance branches |
+| 4. Compare strategies | Read utilities and inspect uncertainty, regret, sensitivity and validation. | Expected utility and robustness |
+| 5. Save the analysis | Download the result with its assumptions, seed and provenance. | Reproducibility and transparent reasoning |
 
-**A working local research beta for pre-fight tactical decision analysis.** Python 3.11+, Streamlit, Pandas, NumPy, SciPy, scikit-learn, Plotly and Pydantic. English interface. Independent academic research prototype for SIE 422/522; not affiliated with or endorsed by UFC.
+<details>
+<summary>See the evidence, assumptions, results and export screens</summary>
 
-The application connects real earlier-date fight histories to a symmetric logistic forecast, then compares three **hypothetical, static** tactical priorities through an executable decision tree, expected utility, Monte Carlo integration and sensitivity analysis. Tactical effects are assumptions, not identified causal effects. The default effects are neutral. Weak forecasting evidence and unstable rankings produce **no robust tactical preference**.
+**Review evidence**
 
-![MMA Decision Lab: fight brief](reports/review_v2/after/fight_brief_1440.png)
+![Earlier-date fighter comparison](docs/screenshots/web-evidence.png)
 
-**[Guía visual en español (PDF, 20 páginas)](output/pdf/MMA_Decision_Lab_Guia_Visual_de_Uso.pdf)** - capturas reales, pasos de uso, interpretación, glosario y guion de presentación.
+**Declare assumptions**
 
-## Run locally
+![Three static tactical allocations](docs/screenshots/web-assumptions.png)
 
-For the Windows desktop edition, installation, bundled resources and signing, see [Desktop edition](docs/DESKTOP.md). Desktop installers are generated locally in `output/desktop/` and are not included in Git.
+**Compare strategies**
 
-After completing the clean installation below, start the app in PowerShell from the project directory:
+![Neutral scenario: equal utilities and no robust preference](docs/screenshots/web-results.png)
 
-```powershell
-.\run.ps1
-```
+**Save the record**
 
-Open the local URL printed by Streamlit. The default example is **Khabib Nurmagomedov vs. Conor McGregor, before 2018-10-06**, with the entire fight date excluded. The historical bout selector also supports other retained matchups. Custom comparisons require two earlier eligible bouts for both fighters and a matching last division; otherwise select the clearly labeled scenario-only baseline.
+![Research record and export formats](docs/screenshots/web-report.png)
 
-## Clean installation
+</details>
 
-Use [uv](https://docs.astral.sh/uv/) with Python 3.11 or newer:
+The default example is **Khabib Nurmagomedov vs. Conor McGregor, before 6 October 2018**, Lightweight, five rounds. Both profiles contain ten retained earlier bouts; the entire target calendar date is excluded. The web's prepared historical model has this fixed cutoff. Other dates use an explicitly assumed baseline in scenario-only mode. Historical prediction requires two earlier retained bouts for each fighter and a matching last recorded division.
+
+## Run the guided web locally
+
+Prerequisites: Git, Python 3.11 or newer (3.12 recommended), and Internet for the initial dependency and archive downloads. The web loads its prepared numeric model without retraining.
 
 ```powershell
 git clone https://github.com/uainalaia/UFC-Decision-Analysis-Project.git
 cd UFC-Decision-Analysis-Project
-uv venv --python 3.12
-uv pip sync requirements.lock
-uv pip install --no-deps -e .
-.venv/Scripts/python.exe scripts/fetch_snapshot.py
-.venv/Scripts/python.exe scripts/train_baseline.py --as-of 2018-10-06
-.venv/Scripts/python.exe -m streamlit run app/main.py
+python -m venv .venv
+./.venv/Scripts/python.exe -m pip install -r requirements.txt
+./.venv/Scripts/python.exe scripts/prepare_web.py
+./.venv/Scripts/python.exe scripts/serve_web.py
 ```
 
-On macOS/Linux, use `.venv/bin/python` in place of `.venv/Scripts/python.exe`. The training command prepares the default historical baseline locally. For another cutoff, use **Prepare historical baseline** in Outcome analysis. Raw data, prepared models and the local virtual environment are generated during setup and are excluded from the repository.
+Open **http://127.0.0.1:8510/**. On macOS/Linux, replace the executable path with `.venv/bin/python`.
 
-`requirements.lock` pins all runtime/test dependencies with hashes. No dependency upgrades occur at startup. `fetch_snapshot.py` resolves the recorded upstream commit from `data/manifests/snapshot.json`; it downloads published GitHub CSV files and **does not scrape UFCStats**. Internet is needed only for initial dependency/data setup. Subsequent analysis and standalone HTML reports work offline.
+Preparation builds `public/`, downloads the archive pinned by the snapshot manifest and checks its SHA-256 hashes. Raw CSVs, generated assets, environments, credentials and signing material are excluded from Git. The prepared web baseline is tracked as numeric JSON in `web/research/models/baseline.json`.
 
-To regenerate the lock intentionally: `uv pip compile pyproject.toml --extra dev --extra notebook --generate-hashes -o requirements.lock`.
+For deployment, exports, startup behavior and edition boundaries, see **[the web guide](docs/WEB.md)**.
 
-## Reproduce, train and test
+## Research and Windows editions
+
+The local **Streamlit research edition** retains eight detailed views, explicit model training, custom sensitivity ranges and compatible CSV snapshot import. Its interface is in English. It shares the numerical engine with the guided web.
+
+For the complete research environment, start from a virtual environment and run:
 
 ```powershell
-.venv/Scripts/python.exe scripts/run_example_analysis.py
-.venv/Scripts/python.exe scripts/run_example_analysis.py --illustrative
-.venv/Scripts/python.exe scripts/run_example_analysis.py --config reports/generated/analysis.json --output reports/generated/reproduced
-.venv/Scripts/python.exe scripts/train_baseline.py --as-of 2018-10-06
-.venv/Scripts/python.exe -m pytest -q
-.venv/Scripts/python.exe -m ruff check src app scripts tests
-.venv/Scripts/python.exe -m ruff format --check src app scripts tests
+./.venv/Scripts/python.exe -m pip install -r requirements.lock
+./.venv/Scripts/python.exe -m pip install --no-deps -e .
+./.venv/Scripts/python.exe scripts/fetch_snapshot.py
+./.venv/Scripts/python.exe scripts/train_baseline.py --as-of 2018-10-06
+./.venv/Scripts/python.exe -m streamlit run app/main.py
 ```
 
-The first example uses neutral effects. `--illustrative` deliberately enables hypothetical nonneutral assumptions. Outputs include an offline HTML report, strict JSON research record, result CSVs, ZIP bundle, model JSON, calibration and chronological partition audit. The notebook in `notebooks/worked_example.ipynb` includes a hand-verifiable tree example and the historical workflow. JSON model persistence stores numeric coefficients and scales; there is no pickle or arbitrary model upload.
+`requirements.lock` records the existing research environment; `requirements.txt` declares the smaller web dependency set. Alternatively, `pip install -e ".[local]"` installs research extras using their declared version ranges. See [reproducibility](docs/REPRODUCIBILITY.md) before comparing runs across environments.
 
-## What is implemented
+The **Windows desktop package** is documented in [DESKTOP.md](docs/DESKTOP.md). Installers are built locally and are not committed to Git. The [20-page visual guide](output/pdf/MMA_Decision_Lab_Guia_Visual_de_Uso.pdf) describes the earlier research interface, not the current five-step web layout.
 
-- Frozen archive hashes, entity/round validation, duplicate/identity checks, explicit exclusion logs, missing-value rules and provenance.
-- Strictly pre-date profiles and vectorized historical features; same-day bouts are excluded together.
-- Symmetric regularized logistic baseline, chronological train/validation/test blocks, regularization selection, proper scoring, reference models, calibration and bout bootstrap.
-- Three policies, inspectable opponent-response assumptions, all terminal win/loss branches, expected utility, shared-draw simulation, paired differences, rank-first tie sharing and expected regret.
-- One-way sensitivity with verified switching roots, tornado margin analysis, two-way decision regions and conservative robustness criteria.
-- Eight Streamlit views, searchable matchup selection, safe local CSV snapshot upload, accessible grid tables and CSV/JSON/offline HTML/ZIP exports.
-- Unit, temporal, statistical, reporting and full Streamlit workflow tests.
+## Research status and limits
 
-## Current research status
+The frozen archive contains **8,962 input rows and 8,420 retained bouts**. The default forecast was evaluated on **527 chronologically held-out bouts**. Its Brier score is about **0.2425**, versus **0.2500** for a fixed 50/50 forecast, but the 95% resampling interval for the difference includes zero. The baseline remains **exploratory**; this does not establish tactical causality or a validated coaching prescription.
 
-The frozen archive contains 8,962 input rows; 8,420 bouts survive the documented eligibility rules. The default pre-UFC-229 model is evaluated on 527 chronologically held-out bouts. Its Brier score is approximately 0.2425, compared with 0.25 for 50/50, but the bout-bootstrap interval for the difference includes zero. The baseline is therefore **exploratory**, and the application withholds a robust tactical preference. See [validation](docs/VALIDATION.md) and [model card](docs/MODEL_CARD.md).
+The archive is not a live feed. Public records may contain retrospective corrections; full independent primary-source reconciliation and original-source reuse rights remain unresolved. Initial cloud loading can be slow while the scientific runtime and archive initialize. More simulation draws reduce numerical error, not missing evidence or startup time. See the [model card](docs/MODEL_CARD.md), [methodology](docs/METHODOLOGY.md) and [limitations](docs/LIMITATIONS.md).
 
-This is a functional research beta, not a validated coaching prescription. Public retrospective records may contain corrections unavailable on the original reference date. Source checks establish archive provenance and internal consistency; a complete independent reconciliation against UFCStats is outstanding. Original-source reuse rights have not been independently established. Raw/processed data and supplied copyrighted papers are excluded from Git; provide an authorized local copy or use the documented published-archive acquisition boundary.
+## Checks and documentation
 
-## Documentation
+```powershell
+./.venv/Scripts/python.exe -m pip install -e ".[dev]"
+./.venv/Scripts/python.exe scripts/prepare_web.py
+./.venv/Scripts/python.exe -m pytest -q
+./.venv/Scripts/python.exe -m ruff check src app api scripts tests desktop
+```
 
-- [Guía visual de uso e interpretación (PDF, español)](output/pdf/MMA_Decision_Lab_Guia_Visual_de_Uso.pdf)
-- [Fuentes y reconstrucción de la guía](output/pdf/README.md)
-- [Rediseño v2: auditoría, comprobaciones y límites](docs/REDESIGN_V2_VALIDATION.md)
-- [Decisiones visuales y estado de interacción v2](docs/REDESIGN_V2.md)
-- [Galería antes/después](reports/review_v2/index.html)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Mathematical methodology and defaults](docs/METHODOLOGY.md)
-- [Data dictionary](docs/DATA_DICTIONARY.md)
-- [Model card](docs/MODEL_CARD.md)
-- [Validation and acceptance status](docs/VALIDATION.md)
-- [Reproducibility](docs/REPRODUCIBILITY.md)
-- [Research materials review](docs/RESEARCH_REVIEW.md)
-- [Limitations](docs/LIMITATIONS.md)
+Tests cover temporal exclusion, numeric model persistence, utilities, reproducibility, paired comparisons, sensitivity, exports and application workflows. Focused web checks compare the adapter with the same numerical engine. Historical test counts are dated records, not live CI results.
+
+- [Web walkthrough, setup and deployment](docs/WEB.md)
+- [Architecture and edition boundaries](docs/ARCHITECTURE.md)
+- [Reproducing an analysis](docs/REPRODUCIBILITY.md)
+- [Mathematical methodology](docs/METHODOLOGY.md) and [data dictionary](docs/DATA_DICTIONARY.md)
+- [Model card](docs/MODEL_CARD.md) and [validation records](docs/VALIDATION.md)
 - [Development log](docs/DEVELOPMENT_LOG.md)
+- [Earlier Streamlit redesign and visual review](docs/REDESIGN_V2_VALIDATION.md)
 
-Adaptive coaching, Markov-state reconstruction, causal effect estimation and additional predictive models remain outside this beta. No wagering features are included.
+Independent academic project. Not affiliated with or endorsed by UFC. No wagering functionality.

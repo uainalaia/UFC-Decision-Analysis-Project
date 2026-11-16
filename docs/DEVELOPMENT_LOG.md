@@ -1,5 +1,14 @@
 # Development log
 
+## 2026-11-16 - guided web edition and documentation
+
+- Added the five-step Spanish workflow with explanations at the point of use, expandable research details and accessible result summaries.
+- Connected the frontend to a stateless Python adapter over the existing analytical engine, with a prepared numeric baseline, fixed historical cutoff and bounded web requests.
+- Added Spanish autonomous HTML/SVG and ZIP exports; retained structured numerical provenance, paired comparisons and sensitivity tables.
+- Published the web as MMA Lab at https://mma-lab.vercel.app and updated the existing GitHub repository.
+- Updated the README with real screenshots, clean web installation, edition boundaries and the short English project-progress brief. Preserved the earlier research guides as dated references.
+- Recorded regression, adapter, export and browser checks in VALIDATION.md. Faster cloud startup, stronger forecasting evidence, external review and tactical feasibility remain future work.
+
 ## 2026-10-16 — research beta
 
 - Inspected the empty Git workspace, supplied master prompt, revised Word draft and four PDF publications. Recorded absent guidelines/book chapters and avoided copying copyrighted source materials into Git.

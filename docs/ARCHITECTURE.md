@@ -12,8 +12,21 @@ flowchart LR
   G --> I[One-way and two-way sensitivity]
   H --> J[Robustness and conditional explanation]
   I --> J
-  J --> K[Streamlit and offline research exports]
+  J --> K[Guided web and autonomous exports]
+  J --> L[Streamlit research interface and exports]
 ```
+
+## Guided web
+
+`web/index.html`, `web/app.css` and `web/app.js` implement the five-step Spanish workflow. `api/index.py` is the stateless HTTP adapter for metadata, evidence, calculations and downloads. It loads `web/research/models/baseline.json` and calls the same `analyze` service as the research interface. Tactical calculations are not reimplemented in browser JavaScript.
+
+`scripts/prepare_web.py` verifies the pinned archive and prepares public assets. `scripts/serve_web.py` serves equivalent routes locally at port 8510. Vercel uses `vercel.json` and the smaller dependency set in `requirements.txt`. The public domain is [mma-lab.vercel.app](https://mma-lab.vercel.app).
+
+The frontend holds the context and completed result in browser memory; changing inputs invalidates the result. The API caches resources within a process, but cloud cold starts still apply. Calculation requests are capped at 10,000 draws. The prepared model has a fixed cutoff; alternate dates require an explicitly assumed baseline.
+
+`api/web_reports.py` produces Spanish offline HTML with embedded fonts and SVG charts, plus a ZIP containing the record and numerical tables. Research HTML continues to use Plotly. JSON and CSV serialization share the existing reporting helpers. See the [web guide](WEB.md) for edition boundaries.
+
+## Shared analytical engine
 
 `src/mma_decision_lab` is independent of Streamlit:
 
@@ -38,4 +51,4 @@ Data are cached by content-derived snapshot token; explicitly prepared chronolog
 
 The baseline is intentionally not retrained on every slider interaction. Feature generation groups observations by fighter/date before shifting cumulative totals, so same-day observations cannot leak. Tactical simulation never accesses the target outcome.
 
-The CLI and UI call the same `analyze` service. Exports contain configuration, source hashes, implementation fingerprint, dependency versions and model evaluation. Safe JSON model artifacts are optional local outputs, not a prerequisite for app startup. No microservices, cloud account, live API or database server is required.
+The CLI, guided web and research UI call the same `analyze` service. Exports contain configuration, source hashes, implementation fingerprint, dependency versions and model evaluation. The web ships a prepared numeric model; the local research edition can prepare one explicitly. No live-data API or database server is required for local analysis. Public Vercel administration is separate from running the project locally.

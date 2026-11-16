@@ -1,5 +1,17 @@
 # Validation and acceptance status — 2026-10-16
 
+> This is the dated validation record for the initial local research beta. The current guided web is described in [WEB.md](WEB.md); the original findings and counts below are preserved as historical evidence.
+
+## Guided web update - 2026-11-16
+
+The five-step Spanish web uses the existing numerical engine through `api/index.py`. Recorded checks for this release include a 78-test existing regression run and an 8-test focused web/reporting run; the latter overlaps with the former and must not be added as 86 independent checks. The web checks cover neutral ties, reproducibility, nonneutral agreement with the direct engine, cutoff rejection, the draw limit, scenario-only support labeling and autonomous export contents.
+
+Browser review exercised the five steps, result interpretation and a JSON download, with desktop and 390-pixel mobile inspection. Ruff and JavaScript syntax checks passed for the implemented release. These are recorded results, not a claim that CI reran on every documentation update. Scientific support remains exploratory and cloud startup latency remains a known improvement area.
+
+The public project is now [MMA Lab](https://mma-lab.vercel.app). The web, local research interface and Windows package have distinct entry points; see [edition boundaries](WEB.md#edition-boundaries).
+
+## Original local-beta record
+
 **Release classification: functional local research beta with exploratory forecasting.** The software workflow is implemented and tested; this is not an empirically established tactical intervention system. The default baseline fails the declared support gate and correctly returns no robust tactical preference.
 
 ## Executed checks
