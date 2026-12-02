@@ -2,13 +2,13 @@
 
 ## Guided web
 
-Open [MMA Lab](https://mma-lab.vercel.app), or follow the [clean web setup](WEB.md#clean-web-setup). The current web interface has five steps in Spanish. It uses the tracked numeric model at `web/research/models/baseline.json` with fixed historical cutoff 2018-10-06; it does not require training for the default example.
+Open [MMA Lab](https://mma-lab.vercel.app), or follow the [clean web setup](WEB.md#clean-web-setup). The five-step English web interface uses the prepared numeric model at `web/research/models/baseline.json` with fixed historical cutoff 2018-10-06. The default example is ready to run.
 
 `scripts/prepare_web.py` verifies the pinned snapshot and prepares the local archive plus static assets. The web dependency ranges are in `requirements.txt`; the larger research environment is recorded in `requirements.lock`. Record the actual package versions from each exported analysis before comparing runs. The web records only the inference packages it uses; training libraries are not needed to apply the numeric model.
 
 For a web record, retain the matchup, date, division, rounds, baseline mode, effect coefficients, uncertainty settings, response weights, seed and draw count. Download JSON or ZIP from **Guarda tu análisis**. The ZIP contains the report, configuration, summary, paired differences, convergence, tree, one-way/two-way sensitivity and tornado tables. Reusing a seed is meaningful only with the same inputs, numeric model, algorithms and compatible dependency versions.
 
-Web HTML is a Spanish autonomous document with embedded fonts and SVG charts. Local research HTML uses Plotly. Formatting and byte identity across these reports are not expected; compare the recorded numerical quantities.
+The web HTML report is in English and embeds fonts and SVG charts. Local research HTML uses Plotly. Compare the recorded numerical quantities when checking agreement across the two reports.
 
 ## Frozen inputs
 

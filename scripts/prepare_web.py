@@ -26,9 +26,9 @@ for entry in manifest["files"]:
     if hashlib.sha256(target.read_bytes()).hexdigest() != entry["sha256"]:
         raise ValueError("Research archive integrity check failed")
 (research / "manifests/snapshot.json").write_text(json.dumps(manifest), encoding="utf-8")
-for name in ("index.html", "app.css", "app.js"):
+for name in ("index.html", "brand.svg", "app.css", "app.js", "components.js", "analysis-view.js"):
     shutil.copy2(ROOT / "web" / name, destination / name)
+shutil.copytree(ROOT / "web/images", destination / "images", dirs_exist_ok=True)
 shutil.copytree(ROOT / "app/static/fonts", destination / "fonts", dirs_exist_ok=True)
-shutil.copy2(ROOT / "app/static/brand_icon.svg", destination / "brand.svg")
 shutil.copytree(ROOT / "app/static/fonts", destination / "app/static/fonts", dirs_exist_ok=True)
 print("Public web assets prepared")

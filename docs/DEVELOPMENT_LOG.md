@@ -1,5 +1,10 @@
 # Development log
 
+## 2026-12-01 — English web release
+
+- Published the English guided web source, local setup, design credits and screenshots. The Matchup screen uses fighter portraits, and Analysis exposes the decision tree, Monte Carlo histograms and an interactive sensitivity map.
+- Checked the public Vercel release against the web source and ran both presentation scenarios and the HTML report. The default historical cutoff, model and robustness rules remain shared with the local research edition.
+
 ## 2026-11-16 - guided web edition and documentation
 
 - Added the five-step Spanish workflow with explanations at the point of use, expandable research details and accessible result summaries.

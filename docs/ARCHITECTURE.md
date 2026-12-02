@@ -18,13 +18,13 @@ flowchart LR
 
 ## Guided web
 
-`web/index.html`, `web/app.css` and `web/app.js` implement the five-step Spanish workflow. `api/index.py` is the stateless HTTP adapter for metadata, evidence, calculations and downloads. It loads `web/research/models/baseline.json` and calls the same `analyze` service as the research interface. Tactical calculations are not reimplemented in browser JavaScript.
+`web/index.html`, `web/app.css` and `web/app.js` implement the five-step English workflow. `web/components.js` contains shared presentation helpers and `web/analysis-view.js` renders the decision tree, simulation and sensitivity results. `api/index.py` handles metadata, evidence, calculations and downloads. It loads `web/research/models/baseline.json` and calls the same `analyze` service as the research interface.
 
 `scripts/prepare_web.py` verifies the pinned archive and prepares public assets. `scripts/serve_web.py` serves equivalent routes locally at port 8510. Vercel uses `vercel.json` and the smaller dependency set in `requirements.txt`. The public domain is [mma-lab.vercel.app](https://mma-lab.vercel.app).
 
 The frontend holds the context and completed result in browser memory; changing inputs invalidates the result. The API caches resources within a process, but cloud cold starts still apply. Calculation requests are capped at 10,000 draws. The prepared model has a fixed cutoff; alternate dates require an explicitly assumed baseline.
 
-`api/web_reports.py` produces Spanish offline HTML with embedded fonts and SVG charts, plus a ZIP containing the record and numerical tables. Research HTML continues to use Plotly. JSON and CSV serialization share the existing reporting helpers. See the [web guide](WEB.md) for edition boundaries.
+`api/web_reports.py` produces English offline HTML with embedded fonts and SVG charts, plus a ZIP containing the record and numerical tables. Research HTML continues to use Plotly. JSON and CSV serialization share the existing reporting helpers. See the [web guide](WEB.md) for edition boundaries.
 
 ## Shared analytical engine
 

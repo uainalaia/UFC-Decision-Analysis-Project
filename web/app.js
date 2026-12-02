@@ -1,76 +1,521 @@
-'use strict';
-const $ = s => document.querySelector(s);
-const esc = s => String(s ?? '—').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const pct = n => Number.isFinite(n) ? (n*100).toFixed(1)+'%' : 'Sin datos';
-const number = n => Number.isFinite(n) ? n.toFixed(2) : 'Sin datos';
-const names = {'Striking priority':'Priorizar el striking','Grappling priority':'Priorizar el grappling','Balanced priority':'Estrategia equilibrada'};
-const labels = ['Elige el combate','Revisa la evidencia','Plantea tus supuestos','Compara estrategias','Guarda tu análisis'];
-const concepts = [
- ['Una decisión, tres alternativas','Comparamos cómo repartir las oportunidades de pelea de pie, clinch y suelo. Elegir el combate fija a quién analizamos y qué información del pasado podemos usar.'],
- ['Evidencia no es predicción','Los registros describen lo que pasó. La probabilidad inicial es una estimación del modelo; no una medida directa del talento ni una garantía.'],
- ['Un supuesto es algo que tú propones','El archivo histórico no estima el efecto causal de una táctica. Aquí declaras los efectos que quieres poner a prueba. El punto de partida es neutral.'],
- ['Promedio no significa certeza','La utilidad esperada es la probabilidad de victoria calculada al combinar posibles respuestas del rival. La simulación integra incertidumbre; la sensibilidad cambia los supuestos.'],
- ['Una decisión que puedes explicar','Un informe útil conserva la evidencia, los supuestos, los resultados y sus límites. Otra persona puede revisar cómo llegaste a la conclusión.']
+import { $, esc, num, pct, dateLabel, planName, table, details, heading, action, icon } from './components.js';
+import { baselineBreakdown, resultsView, bindResults, conclusion, scenarioFacts } from './analysis-view.js';
+
+const stages = [
+  ['Matchup', 'Choose fighters'],
+  ['Evidence', 'Review fighter records'],
+  ['Scenario', 'Set the scenario'],
+  ['Analysis', 'Compare the plans'],
+  ['Export', 'Export the analysis']
 ];
-let meta, context, scenario={striking_effect:0,grappling_effect:0,resistance:.5,counter_cost:0,effect_half_width:0,response_weights:[.25,.5,.25],response_concentration:null}, manual=null, step=0, evidence=null, result=null, applied=null, busy=false;
-function payload(){return {context:{...context},scenario:structuredClone(scenario),manual_probability:manual};}
-function message(text=''){ $('#message').hidden=!text; $('#message').textContent=text; }
-async function request(action, data, file=false){
- const response=await fetch('/api/index?action='+action,{method:data?'POST':'GET',headers:data?{'Content-Type':'application/json'}:{},body:data?JSON.stringify(data):undefined});
- if(!response.ok){let err;try{err=await response.json();}catch{} throw new Error(err?.error || 'No pudimos conectar. Conservamos tus ajustes; vuelve a intentarlo.');}
- return file?response.blob():response.json();
+const divisions = [
+  'Lightweight', 'Featherweight', 'Welterweight', 'Middleweight', 'Heavyweight',
+  'Light Heavyweight', 'Bantamweight', 'Flyweight', "Women's Strawweight",
+  "Women's Flyweight", "Women's Bantamweight", "Women's Featherweight"
+];
+const neutral = {
+  striking_effect: 0, grappling_effect: 0, resistance: .5,
+  counter_cost: 0, effect_half_width: 0, response_weights: [.25, .5, .25], response_concentration: null
+};
+let meta, context, profiles, currentResult, applied;
+let scenario = structuredClone(neutral);
+let step = 0;
+let manual = null;
+let busy = false;
+let activePlan = 'Striking priority';
+let openContext = false;
+let openAdvanced = false;
+
+const state = () => ({context: {...context}, scenario: structuredClone(scenario), manual_probability: manual});
+const fighter = id => meta.fighterNames.get(id) || id;
+const selected = value => value ? ' selected' : '';
+
+async function request(name, data, file = false) {
+  const options = data ? {
+    method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(data)
+  } : {};
+  let response;
+  try { response = await fetch('/api/index?action=' + name, options); }
+  catch { throw new Error('Connection interrupted. Try again.'); }
+  if (!response.ok) {
+    const body = await response.json().catch(() => ({}));
+    throw new Error(body.error || 'The server returned an error. Try again.');
+  }
+  return file ? response.blob() : response.json();
 }
-function invalidate(){result=null;applied=null;evidence=null;message();}
-function fighter(id){return meta.fighters.find(f=>f.id===id)?.name || id;}
-function contextNote(){ $('#context-note').innerHTML=`<div class="context-fighter">${esc(fighter(context.fighter_a_id))}</div><div class="context-vs">frente a</div><div class="context-fighter">${esc(fighter(context.fighter_b_id))}</div><p>Antes del ${esc(context.reference_date)}<br>${esc(context.weight_class)} · ${context.scheduled_rounds} asaltos</p><span class="tag">${manual===null?'Base histórica · exploratoria':'Base asumida por ti'}</span>`; }
-function primary(label,handler){return `<button class="primary" data-action="${handler}">${label}</button>`;}
-function actions(next){return `<div class="actions">${step?'<button class="secondary" data-action="back">Volver</button>':''}${next?primary(next,'next'):''}</div>`;}
-function heading(title,copy){return `<h1 id="page-title">${title}</h1><p class="intro">${copy}</p>`;}
-function table(headers,rows){return `<div class="table-wrap"><table><thead><tr>${headers.map(h=>`<th scope="col">${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(row=>`<tr>${row.map((v,i)=>i?`<td>${esc(v)}</td>`:`<th scope="row">${esc(v)}</th>`).join('')}</tr>`).join('')}</tbody></table></div>`;}
-function policies(){return meta.policies.map(p=>`<div class="policy"><div><strong>${names[p.name]}</strong><p>${p.name==='Striking priority'?'Más oportunidades de intercambio de pie.':p.name==='Grappling priority'?'Más oportunidades de clinch y suelo.':'Un reparto fijo entre las tres fases.'}</p></div><div><div class="allocation" aria-label="Reparto de oportunidades">${p.allocation.map(v=>`<span style="width:${v*100}%"></span>`).join('')}</div><div class="allocation-labels">${p.allocation.map((v,i)=>`<span>${['De pie','Clinch','Suelo'][i]} ${Math.round(v*100)}%</span>`).join('')}</div></div></div>`).join('');}
-function render(){
- $('#steps').innerHTML=labels.map((name,i)=>`<button data-step="${i}" ${i===step?'aria-current="step"':''}><span class="step-number">${i+1}</span>${name}</button>`).join('');
- $('#progress-label').textContent=`Paso ${step+1} de 5`;
- $('#concept-title').textContent=concepts[step][0]; $('#concept-copy').textContent=concepts[step][1];contextNote();
- const views=[matchupView,evidenceView,assumptionsView,resultsView,reportView]; $('#content').innerHTML=views[step]();
- bind();
+
+function message(text = '') {
+  const alert = $('#message');
+  alert.hidden = !text;
+  alert.textContent = text;
+  if (text) {
+    alert.tabIndex = -1;
+    alert.focus();
+  }
 }
-function matchupView(){
- const options=id=>meta.fighters.map(f=>`<option value="${esc(f.id)}" ${f.id===id?'selected':''}>${esc(f.name)}</option>`).join('');
- return heading('¿Qué combate quieres analizar?','Empieza por los peleadores. Luego revisaremos qué sabemos de ellos y cómo podrían cambiar las cosas con cada estrategia.')+`<div class="sheet"><div class="field-grid"><div class="field"><label for="focal">Peleador que vas a analizar</label><select id="focal">${options(context.fighter_a_id)}</select><small>Los resultados se expresan desde su perspectiva.</small></div><div class="field"><label for="opponent">Su oponente</label><select id="opponent">${options(context.fighter_b_id)}</select></div></div><div class="field-grid"><div class="field"><label for="division">División del combate</label><select id="division">${['Lightweight','Featherweight','Welterweight','Middleweight','Heavyweight','Light Heavyweight','Bantamweight','Flyweight',"Women's Strawweight","Women's Flyweight","Women's Bantamweight","Women's Featherweight"].map(d=>`<option ${d===context.weight_class?'selected':''}>${esc(d)}</option>`).join('')}</select></div><div class="field"><label for="rounds">Asaltos programados</label><select id="rounds"><option value="3" ${context.scheduled_rounds===3?'selected':''}>3 asaltos</option><option value="5" ${context.scheduled_rounds===5?'selected':''}>5 asaltos</option></select></div></div><details><summary>Fecha de corte y modo de análisis</summary><p>El modelo guardado utiliza exclusivamente evidencia anterior al ${esc(meta.context.reference_date)}. Para explorar otra fecha, declara tú la probabilidad inicial: ese escenario no tiene validación empírica asociada.</p><div class="field"><label for="mode">Probabilidad de partida</label><select id="mode"><option value="historical" ${manual===null?'selected':''}>Estimada por el modelo histórico</option><option value="manual" ${manual!==null?'selected':''}>Asumida por mí (escenario)</option></select></div>${manual!==null?`<div class="field-grid"><div class="field"><label for="manual">Probabilidad inicial de victoria (%)</label><input id="manual" type="number" min="1" max="99" value="${manual*100}"></div><div class="field"><label for="cutoff">Usar evidencia anterior a</label><input id="cutoff" type="date" value="${esc(context.reference_date)}"></div></div>`:''}</details></div><p class="step-guide"><strong>El ejemplo inicial:</strong> Khabib frente a McGregor, antes de su combate de 2018. Puedes explorarlo tal como está.</p>`+actions('Revisar la evidencia');
+
+function canVisit(index) {
+  return index === 0 || index === 1 && !!profiles ||
+    index === 2 && !!profiles && (profiles.historical_available || manual !== null) ||
+    index >= 3 && !!currentResult;
 }
-function evidenceView(){
- let content=heading('Primero, lo que sabemos.','Observamos solo combates anteriores a la fecha de corte. Compara la muestra antes de interpretar las tasas.');
- if(!evidence)return content+`<div class="sheet"><p>Prepara la comparación de ambos peleadores a partir del archivo histórico.</p>${primary('Cargar evidencia','evidence')}</div>`+actions('Plantear los supuestos');
- const p=evidence.profiles; const rows=[['Combates anteriores','prior_fights','count'],['Fracción histórica de victorias (suavizada)','win_rate','percent'],['Golpes significativos conectados / minuto','sig_landed_pm','rate'],['Golpes significativos recibidos / minuto','sig_absorbed_pm','rate'],['Derribos conectados / 15 minutos','td_landed_15','rate'],['Intentos de sumisión / 15 minutos','sub_attempts_15','rate']].map(([label,key,kind])=>[label,...p.map(x=>kind==='percent'?pct(x[key]):kind==='count'?String(x[key]):number(x[key]))]);
- content+=table(['Evidencia',fighter(context.fighter_a_id),fighter(context.fighter_b_id)],rows);
- content+=`<div class="callout"><strong>Cómo leerlo:</strong> una tasa más alta describe actividad pasada. Por sí sola no demuestra qué táctica causará una victoria. “Sin datos” significa que no hay una observación utilizable.</div><details><summary>Comprobar la muestra y sus límites</summary><p>Ambos peleadores necesitan al menos dos combates anteriores retenidos y una última división compatible para usar el modelo histórico. La fracción de victorias está suavizada; no es la probabilidad del próximo combate.</p>${table(['Peleador','Última división','Exposición observada (min)'],p.map((x,i)=>[fighter(i?context.fighter_b_id:context.fighter_a_id),x.last_division,number(x.observed_minutes)]))}</details>`;
- return content+actions('Plantear los supuestos');
+
+function drawNav() {
+  $('#steps').innerHTML = stages.map(([short, full], index) => `<li>
+    <button type="button" data-step="${index}" ${index === step ? 'aria-current="step"' : ''}
+      ${canVisit(index) && !busy ? '' : 'disabled'} aria-label="Step ${index + 1}. ${full}">
+      <span class="stage-index">${index + 1}</span><span>${short}</span>
+    </button></li>`).join('');
 }
-function slider(key,label,min,max,description){return `<div class="field"><label for="${key}">${label} <output id="out-${key}">${scenario[key].toFixed(2)}</output></label><input id="${key}" data-scenario="${key}" type="range" min="${min}" max="${max}" step="0.05" value="${scenario[key]}" aria-describedby="hint-${key}"><small id="hint-${key}">${description}</small></div>`;}
-function assumptionsView(){return heading('¿Qué quieres poner a prueba?','Comparamos los mismos tres planes. Tú defines qué ventaja supones y cuánto podría resistir el oponente.')+policies()+`<h2>Los supuestos del escenario</h2><p class="hint">Empieza en cero para ver una comparación neutral. Cambiar un valor expresa una hipótesis tuya, no un hallazgo del archivo.</p><div class="sheet">`+slider('striking_effect','Efecto supuesto del striking',-1.5,1.5,'Cero: sin efecto. Positivo: favorece aumentar el énfasis de pie. Es un coeficiente en log-odds, no un porcentaje.')+slider('grappling_effect','Efecto supuesto del grappling',-1.5,1.5,'Su efecto depende de la resistencia del rival; un valor positivo no garantiza una ventaja.')+slider('resistance','Resistencia supuesta del oponente',0,1,'Índice de 0 a 1. No es el porcentaje observado de defensa de derribos.')+`<details><summary>Ajustar incertidumbre, exposición y simulación</summary>`+slider('counter_cost','Coste de exponerse al contraataque',0,1,'Penaliza la exposición al cambiar el reparto de grappling. Coeficiente en log-odds.')+slider('effect_half_width','Incertidumbre en los efectos',0,1,'Semiancho de una distribución triangular alrededor de cada efecto. La suma del efecto absoluto y este valor no debe superar 1,5.')+`<div class="field-grid"><div class="field"><label for="draws">Simulaciones de integración</label><select id="draws">${[1000,5000,10000].map(v=>`<option ${context.draws===v?'selected':''}>${v}</option>`).join('')}</select></div><div class="field"><label for="seed">Semilla reproducible</label><input id="seed" type="number" min="0" max="4294967295" value="${context.seed}"></div></div><p>Las respuestas del rival tienen pesos bajo/medio/alto de 25% / 50% / 25%. Estos pesos son supuestos fijos, no frecuencias aprendidas.</p><p>Las alternativas reparten oportunidades previstas, no minutos reales. La estrategia equilibrada es un plan fijo, no una política que aprende durante el combate.</p></details></div><div class="actions"><button class="secondary" data-action="back">Volver</button>${primary('Calcular y comparar','analyze')}</div>`;}
-function resultsView(){
- if(!result)return heading('Aún no hay un resultado.','Primero aplica tus supuestos. Así cada cifra corresponde a la configuración que elegiste.')+primary('Ir a los supuestos','assumptions');
- const rows=result.simulation.summary, rec=result.recommendation;
- const title=rec.robust?'Hay una preferencia condicional.':rec.mean_leaders.length===3?'Con estos supuestos, las tres empatan.':'Hay un mayor promedio, pero no una preferencia robusta.';
- return heading(title,rec.robust?'La ventaja supera el criterio declarado y se mantiene en el rango probado. Sigue siendo una conclusión condicionada al modelo.':'Un número más alto no basta para recomendar una táctica. Revisa la incertidumbre y la sensibilidad antes de concluir.')+`<p>Probabilidad histórica de partida: <strong>${pct(result.baseline_probability)}</strong> · ${manual===null?'Modelo exploratorio':'Valor asumido por ti'}</p><h2>¿Qué probabilidad modela cada plan?</h2>`+rows.map(r=>`<div class="result-row"><div class="result-label"><strong>${names[r.policy]}</strong><span>${pct(r.expected_utility)}</span></div><div class="interval-track" role="img" aria-label="${names[r.policy]}, media ${pct(r.expected_utility)}, intervalo central ${pct(r.lower_95)} a ${pct(r.upper_95)}"><span class="interval-band" style="left:${r.lower_95*100}%;width:${(r.upper_95-r.lower_95)*100}%"></span><span class="interval-point" style="left:${r.expected_utility*100}%"></span></div><small>Rango central del 95%: ${pct(r.lower_95)} a ${pct(r.upper_95)}</small></div>`).join('')+`<div class="axis"><span>0% de probabilidad</span><span>100%</span></div><div class="callout"><strong>Utilidad esperada, en palabras simples:</strong> la probabilidad de ganar que calcula el modelo al ponderar las posibles respuestas del rival. Las bandas integran incertidumbre de parámetros y supuestos; no garantizan el desenlace de una pelea.</div><details><summary>¿Cuánto perdería al elegir otra estrategia? · Arrepentimiento</summary><p>El arrepentimiento esperado mide la diferencia con la mejor alternativa en cada simulación. Menor es mejor; se expresa en puntos porcentuales.</p>${table(['Plan','Arrepentimiento esperado (pp)','Proporción de primer puesto'],rows.map(r=>[names[r.policy],(r.expected_regret*100).toFixed(3),pct(r.rank_first_share)]))}<p>Los empates reparten el primer puesto. Esa proporción pertenece al modelo supuesto; no es una probabilidad de que una táctica sea la mejor en la realidad.</p></details><details><summary>¿Cambiaría la decisión si mis supuestos cambian? · Sensibilidad</summary><p>La sensibilidad vuelve a calcular el resultado variando un supuesto, o dos a la vez. A diferencia de la simulación, explora valores concretos en lugar de integrar distribuciones.</p><p>La preferencia se mantiene en toda la cuadrícula probada: <strong>${rec.stable_across_tested_grid?'Sí':'No'}</strong>. El criterio exige ventaja pareada del 95% superior a 1 punto porcentual más el margen por error de Monte Carlo, estabilidad en la cuadrícula y evidencia de base suficiente.</p>${table(['Efecto de grappling','Striking','Grappling','Equilibrada'],result.one_way.filter((r,i)=>i%10===0).map(r=>Object.values(r).slice(0,4).map((v,i)=>i?pct(v):number(v))))}<p>La exploración completa y los valores de la cuadrícula se conservan en JSON y ZIP.</p></details><details><summary>¿Qué evidencia respalda la predicción? · Validación</summary><p>${result.baseline_evaluation.supported?'El criterio de soporte de la base histórica se cumple.':'La evidencia de la base es exploratoria: no cumple el criterio declarado de soporte frente a la referencia 0,5.'} Esto no valida los efectos tácticos que asumimos.</p>${manual===null?table(['Evaluación fuera de muestra','Valor'],[['Brier (menor es mejor)',number(meta.evaluation.test.brier)],['Log loss (menor es mejor)',number(meta.evaluation.test.log_loss)],['Combates de prueba',meta.evaluation.partition_summary.test.n]]):'<p>Una probabilidad ingresada por ti no tiene evaluación empírica asociada.</p>'}<p>La calibración compara probabilidades previstas con fracciones observadas. No prueba causalidad ni certifica una predicción individual.</p></details><details><summary>Seguir las ramas · Árbol de decisión</summary><p>Elegimos un plan → el rival presenta una respuesta baja, media o alta → se obtiene victoria o derrota. Multiplicar probabilidades de las ramas da la probabilidad conjunta; sumar sus utilidades da la utilidad esperada.</p>${table(['Plan','Respuesta','Prob. de respuesta','Victoria condicionada'],result.tree.filter(r=>r.outcome==='Win').map(r=>[names[r.policy],r.response,pct(r.response_probability),pct(r.conditional_outcome_probability)]))}</details>`+actions('Guardar el análisis');
+
+function invalidate(matchup = false) {
+  currentResult = applied = null;
+  if (matchup) profiles = null;
+  message();
+  drawNav();
 }
-function reportView(){
- if(!result)return heading('Tu informe empieza con un análisis.','Calcula una comparación y después podrás guardar sus supuestos, resultados y referencias.')+primary('Preparar los supuestos','assumptions');
- return heading('Una conclusión que puedes explicar.','Guarda el registro completo. Los archivos corresponden al último análisis calculado, con sus ajustes y su semilla.')+`<div class="callout"><strong>${result.recommendation.robust?'Preferencia condicional: '+names[result.recommendation.highest_mean]:'No hay una preferencia táctica robusta.'}</strong><p>Analizamos a ${esc(result.names[0])} frente a ${esc(result.names[1])}, usando evidencia anterior al ${esc(result.context.reference_date)}. Las conclusiones dependen de los efectos tácticos asumidos.</p></div><div class="download-grid">${[['html','Informe para leer','HTML con gráficos, tablas y fuentes integradas.'],['zip','Registro reproducible','ZIP con configuración, resultados y trazabilidad.'],['csv','Tabla de resultados','CSV para explorar en una hoja de cálculo.'],['json','Datos del análisis','JSON con resultados, sensibilidad y procedencia.']].map(([id,title,copy])=>`<button data-download="${id}"><strong>${title}</strong><span>${copy}</span></button>`).join('')}</div><h2>Cómo presentar tu análisis</h2><ol><li><p><strong>La pregunta:</strong> qué plan comparamos y para qué peleador.</p></li><li><p><strong>La evidencia y los supuestos:</strong> qué viene del pasado y qué propusiste tú.</p></li><li><p><strong>El resultado y sus límites:</strong> promedio, incertidumbre, sensibilidad y si existe una preferencia robusta.</p></li></ol><details><summary>Consultar fuentes y procedencia</summary><p>Archivo ${esc(meta.snapshot.dataset_version)}. ${meta.quality.retained_fights.toLocaleString('es')} combates retenidos; ${meta.quality.excluded_fights.toLocaleString('es')} excluidos.</p>${meta.references.map(r=>`<p><a href="${esc(r.url)}" target="_blank" rel="noreferrer">${esc(r.title)}</a></p>`).join('')}</details>`+actions('');
+
+function focusHeading() {
+  const title = $('#page-title');
+  title.focus({preventScroll: true});
+  window.scrollTo(0, 0);
 }
-async function loadEvidence(){if(!evidence)evidence=await request('evidence',payload());}
-async function go(i){if(busy)return;message();step=i;render();$('#workspace').focus();if(i===1&&!evidence){await task(async()=>{await loadEvidence();render();});}}
-async function task(fn){if(busy)return;busy=true;$('#content').setAttribute('aria-busy','true');$('#content').querySelectorAll('button').forEach(b=>b.disabled=true);try{await fn();}catch(e){message(e.message);}finally{busy=false;$('#content').removeAttribute('aria-busy');$('#content').querySelectorAll('button').forEach(b=>b.disabled=false);}}
-function bind(){
- document.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>go(Number(b.dataset.step)));
- document.querySelectorAll('[data-action]').forEach(b=>b.onclick=async()=>{const a=b.dataset.action;if(a==='back')return go(step-1);if(a==='next')return go(Math.min(4,step+1));if(a==='assumptions')return go(2);if(a==='evidence')return task(async()=>{await loadEvidence();render();});if(a==='analyze')return task(async()=>{message();const data=payload();if(data.context.fighter_a_id===data.context.fighter_b_id)throw new Error('Elige dos peleadores distintos en el primer paso.');if([scenario.striking_effect,scenario.grappling_effect].some(v=>Math.abs(v)+scenario.effect_half_width>1.500001))throw new Error('Reduce el efecto o su incertidumbre: el efecto absoluto más el semiancho no puede superar 1,5.');b.textContent='Calculando estrategias…';const calculated=await request('analyze',data);result=calculated;applied=data;step=3;render();$('#workspace').focus();});});
- const fields={focal:'fighter_a_id',opponent:'fighter_b_id',division:'weight_class',rounds:'scheduled_rounds',cutoff:'reference_date',draws:'draws',seed:'seed'};
- Object.entries(fields).forEach(([id,key])=>{const el=$('#'+id);if(el)el.onchange=()=>{context[key]=['draws','seed','scheduled_rounds'].includes(key)?Number(el.value):el.value;invalidate();contextNote();};});
- if($('#mode'))$('#mode').onchange=e=>{manual=e.target.value==='manual'?.5:null;if(manual===null)context.reference_date=meta.context.reference_date;invalidate();render();};
- if($('#manual'))$('#manual').onchange=e=>{manual=Number(e.target.value)/100;invalidate();};
- document.querySelectorAll('[data-scenario]').forEach(el=>el.oninput=()=>{scenario[el.dataset.scenario]=Number(el.value);$('#out-'+el.dataset.scenario).textContent=Number(el.value).toFixed(2);result=null;applied=null;message();});
- document.querySelectorAll('[data-download]').forEach(b=>b.onclick=()=>task(async()=>{const format=b.dataset.download;b.textContent='Preparando archivo…';try{const blob=await request(format,applied,true);const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;link.download='mma-analisis.'+format;link.click();setTimeout(()=>URL.revokeObjectURL(url),10000);}finally{render();}}));
+
+function go(index) {
+  if (!canVisit(index) || busy && index !== step) return;
+  step = index;
+  message();
+  render();
+  focusHeading();
 }
-async function boot(){try{meta=await request('metadata');context={...meta.context};render();}catch(e){$('#content').innerHTML=heading('No pudimos cargar la investigación.','Puedes volver a intentarlo sin perder información.')+primary('Volver a cargar','retry');message(e.message);$('[data-action="retry"]').onclick=()=>{message();boot();};}}
+
+function render() {
+  drawNav();
+  const views = [matchupView, evidenceView, assumptionsView, () => resultsView(currentResult, activePlan), reportView];
+  $('#content').innerHTML = views[step]();
+  if (step === 3) bindResults(currentResult, key => { activePlan = key; });
+}
+
+function matchupBrief() {
+  return `<div class="matchup-brief">
+    <span data-fighter-role="a">${esc(fighter(context.fighter_a_id))}</span>
+    <span class="versus">vs.</span>
+    <span data-fighter-role="b">${esc(fighter(context.fighter_b_id))}</span>
+  </div>`;
+}
+
+function buttons(next, kind, back = true) {
+  return `<div class="actions">${back ? action('Back', 'back', true) : ''}${next ? action(next, kind) : ''}</div>`;
+}
+
+function selectFighter(id, label, value) {
+  const options = meta.fighters.map(x =>
+    `<option value="${esc(x.id)}"${selected(x.id === value)}>${esc(x.name)}</option>`).join('');
+  return `<div class="field"><label for="${id}">${label}</label><select id="${id}">${options}</select></div>`;
+}
+
+const featuredBouts = [
+  {id: 'main', names: ['Khabib Nurmagomedov', 'Conor McGregor'], rounds: 5, label: 'Khabib vs. McGregor'},
+  {id: 'co-main', names: ['Tony Ferguson', 'Anthony Pettis'], rounds: 3, label: 'Ferguson vs. Pettis'}
+];
+const portraits = {
+  'Khabib Nurmagomedov': ['khabib-nurmagomedov', '55%', '8%'],
+  'Conor McGregor': ['conor-mcgregor', '46%', '15%'],
+  'Tony Ferguson': ['tony-ferguson', '47%', '18%'],
+  'Anthony Pettis': ['anthony-pettis', '51%', '22%']
+};
+
+function activeBout() {
+  if (!context || manual !== null || context.weight_class !== 'Lightweight') return '';
+  const names = [fighter(context.fighter_a_id), fighter(context.fighter_b_id)];
+  return featuredBouts.find(bout => bout.rounds === context.scheduled_rounds &&
+    bout.names.every((name, i) => name === names[i]))?.id ?? '';
+}
+
+function portrait(name, side) {
+  const tokens = name.split(' ');
+  const first = tokens.shift();
+  const last = tokens.join(' ');
+  const image = portraits[name];
+  const corner = side === 'a' ? 'Focal fighter' : 'Opponent';
+  const label = last ? `<span>${esc(first)}</span><strong>${esc(last)}</strong>` : `<strong>${esc(first)}</strong>`;
+  return `<figure class="fighter-portrait corner-${side}${image ? '' : ' is-unpictured'}" data-portrait="${side}">
+    <div class="portrait-picture">
+      ${image ? `<img src="/images/fighters/${image[0]}.webp" alt="" fetchpriority="high" style="--photo-x:${image[1]};--photo-y:${image[2]}">` :
+        `<span class="portrait-initials" aria-hidden="true">${esc(first.charAt(0) + (tokens.at(-1)?.charAt(0) ?? ''))}</span>`}
+    </div>
+    ${image ? '' : '<span class="portrait-unavailable">Photo unavailable</span>'}
+    <figcaption><span class="corner-label"><i aria-hidden="true"></i>${corner}</span>
+      <span class="fighter-name">${label}</span></figcaption>
+  </figure>`;
+}
+
+function matchupStage(loading = false) {
+  const names = loading ? featuredBouts[0].names : [
+    fighter(context.fighter_a_id), fighter(context.fighter_b_id)
+  ];
+  const active = activeBout();
+  return `<section class="match-stage" aria-labelledby="page-title">
+    <div class="match-header"><h1 id="page-title" tabindex="-1">Matchup</h1>
+      ${loading ? '' : `<div class="featured" role="group" aria-label="Featured bouts">${featuredBouts.map(bout =>
+        `<button type="button" class="bout-tab" data-preset="${bout.id}" aria-pressed="${active === bout.id}">${bout.label}</button>`
+      ).join('')}</div>`}
+    </div>
+    <div class="fight-pair">
+      ${portrait(names[0], 'a')}${portrait(names[1], 'b')}
+      ${loading ? '' : `<button class="swap-button" type="button" data-action="swap" aria-label="Swap fighters" title="Swap fighters">${icon('swap')}</button>`}
+    </div>
+  </section>`;
+}
+
+function matchupView() {
+  return matchupStage() +
+    `<section class="match-setup" aria-label="Match settings">
+      <div class="fight-fields">
+        ${selectFighter('focal', 'Focal fighter', context.fighter_a_id)}
+        ${selectFighter('opponent', 'Opponent', context.fighter_b_id)}
+        <div class="field"><label for="division">Weight class</label><select id="division">${divisions.map(division =>
+          `<option value="${esc(division)}"${selected(division === context.weight_class)}>${esc(division)}</option>`).join('')}</select></div>
+        <div class="field"><label for="rounds">Rounds</label><select id="rounds">
+          <option value="3"${selected(context.scheduled_rounds === 3)}>3 rounds</option>
+          <option value="5"${selected(context.scheduled_rounds === 5)}>5 rounds</option>
+        </select></div>
+        ${action('Review evidence', 'evidence')}
+      </div>
+      <details class="cutoff-settings"${openContext ? ' open' : ''} id="context-settings">
+        <summary>Data cutoff <span id="cutoff-label">${dateLabel(context.reference_date)}</span></summary>
+        <div class="disclosure-body">
+          <p>Historical forecasts use bouts before ${dateLabel(meta.context.reference_date)}. Set a manual baseline to use another date.</p>
+          <div class="field-grid">
+            <div class="field"><label for="mode">Baseline</label><select id="mode">
+              <option value="historical"${selected(manual === null)}>Historical forecast</option>
+              <option value="manual"${selected(manual !== null)}>Manual win probability</option>
+            </select></div>
+            ${manual === null ? '' : `
+              <div class="field"><label for="manual">Focal fighter win probability (%)</label><input id="manual" type="number" min="1" max="99" step="any" value="${numInput(manual * 100)}"></div>
+              <div class="field"><label for="cutoff">Use bouts before</label><input id="cutoff" type="date" value="${esc(context.reference_date)}"></div>`}
+          </div>
+        </div>
+      </details>
+    </section>`;
+}
+
+function refreshMatchup(sides = []) {
+  const ids = {a: context.fighter_a_id, b: context.fighter_b_id};
+  for (const side of sides) {
+    $(`[data-portrait="${side}"]`).outerHTML = portrait(fighter(ids[side]), side);
+  }
+  const active = activeBout();
+  $('#content').querySelectorAll('[data-preset]').forEach(button => {
+    button.setAttribute('aria-pressed', String(button.dataset.preset === active));
+  });
+}
+
+function chooseBout(key) {
+  const bout = featuredBouts.find(entry => entry.id === key);
+  if (!bout) return;
+  const ids = bout.names.map(name => meta.fighterIds.get(name));
+  if (ids.some(id => !id)) return;
+  context.fighter_a_id = ids[0];
+  context.fighter_b_id = ids[1];
+  context.weight_class = 'Lightweight';
+  context.scheduled_rounds = bout.rounds;
+  context.reference_date = meta.context.reference_date;
+  manual = null;
+  invalidate(true);
+  render();
+  $(`[data-preset="${key}"]`).focus({preventScroll: true});
+}
+
+function numInput(value) {
+  return Number.isFinite(value) ? String(Math.round(value * 1000000) / 1000000) : '';
+}
+
+function countLabel(value, singular, plural = singular + 's') {
+  return `${num(value, 0)} ${value === 1 ? singular : plural}`;
+}
+
+function evidenceView() {
+  const [a, b] = profiles.profiles;
+  const rows = [
+    ['Significant strikes landed / min', a.sig_landed_pm, b.sig_landed_pm, num],
+    ['Significant strikes absorbed / min', a.sig_absorbed_pm, b.sig_absorbed_pm, num],
+    ['Takedowns landed / 15 min', a.td_landed_15, b.td_landed_15, num],
+    ['Takedown defense', a.td_defense, b.td_defense, pct]
+  ];
+  return heading('Fighter records', `Bouts before ${dateLabel(context.reference_date)}.`) +
+    `<section class="profile-board" aria-label="Fighter records">${[a, b].map((p, index) => {
+      const name = fighter(p.fighter_id);
+      const photo = portraits[name];
+      return `<div class="profile">
+        ${photo ? `<img class="profile-photo" src="/images/fighters/${photo[0]}.webp" alt="" style="--photo-x:${photo[1]};--photo-y:${photo[2]}">` : ''}
+        <div><span class="profile-role">${index ? 'Opponent' : 'Focal fighter'}</span>
+          <h2>${esc(name)}</h2>
+          <p><strong>${countLabel(p.prior_fights, 'included bout')}</strong> · ${countLabel(p.wins, 'win')} · ${countLabel(p.losses, 'loss', 'losses')}</p>
+          <small>${esc(p.last_division || 'Division unavailable')} · Last bout ${dateLabel(p.last_fight)}</small>
+        </div>
+      </div>`;
+    }).join('')}</section>
+    <section class="paper-section">
+      <h2>Prior bout metrics</h2>
+      ${table(['Metric', fighter(a.fighter_id), fighter(b.fighter_id)],
+        rows.map(([label, left, right, format]) => [label, format(left, 2), format(right, 2)]), 'Fighter statistics')}
+      <small>Takedown defense rates are smoothed where attempts were recorded.</small>
+    </section>
+    ${profiles.baseline_probability === null ? `<section class="note" role="status">
+      <h2>This matchup needs a manual baseline</h2>
+      <p>The historical baseline requires two prior bouts per fighter and a matching last recorded division.</p>
+      ${action('Enter a manual baseline', 'manual-mode', true)}
+    </section>` : `<section class="baseline-ticket"><div>
+      <h2>${manual === null ? 'Historical baseline' : 'Manual baseline'}</h2>
+      <p>${manual === null ? 'Logistic estimate for the focal fighter. Validation is exploratory.' : 'Win probability entered for this scenario.'}</p>
+    </div><strong>${pct(profiles.baseline_probability)}</strong></section>
+    ${profiles.baseline_trace ? details('Baseline calculation',
+      baselineBreakdown(profiles.baseline_trace, profiles.baseline_probability)) : ''}`}
+    ${buttons(profiles.baseline_probability === null ? '' : 'Set the scenario', 'assumptions')}`;
+}
+
+function allocation(plan) {
+  return `<div class="allocation-row"><div><h3>${planName(plan.name)}</h3>
+    <p>${{striking: 'More standing exchanges', grappling: 'More clinch and ground work', balanced: 'Mixed allocation'}[plan.policy_id]}</p>
+    </div><div>
+      <div class="allocation" aria-hidden="true">${plan.allocation.map(x => `<span style="flex:${x}"></span>`).join('')}</div>
+      <div class="allocation-labels">${plan.allocation.map((x, i) => `<span>${['Standing', 'Clinch', 'Ground'][i]} <strong>${pct(x, 0)}</strong></span>`).join('')}</div>
+    </div></div>`;
+}
+
+function slider(key, label, min, max, hint) {
+  return `<div class="slider-field"><div class="slider-heading"><label for="${key}">${label}</label>
+    <output id="out-${key}" for="${key}">${num(scenario[key])}</output></div>
+    <input type="range" id="${key}" data-scenario="${key}" min="${min}" max="${max}" step=".05"
+      value="${scenario[key]}" aria-describedby="hint-${key}">
+    <small id="hint-${key}">${hint}</small></div>`;
+}
+
+function assumptionsView() {
+  return heading('Scenario',
+    '',
+    matchupBrief()) +
+    `<div class="scenario-layout">
+      <section class="paper-section">
+        <h2>Strategy allocations</h2>
+        <p class="muted">Share of planned opportunities by position.</p>
+        ${meta.policies.map(allocation).join('')}
+        <p class="note">With both effects and the exposure cost set to zero, all three plans tie.</p>
+      </section>
+      <section class="surface control-surface" aria-labelledby="hypothesis-title">
+        <div class="control-heading"><h2 id="hypothesis-title">Model inputs</h2>${action('Reset', 'reset', true)}</div>
+        <p class="muted">Effects are assumptions in log-odds units.</p>
+        ${slider('striking_effect', 'Striking effect', -1.5, 1.5, 'Positive values favor more standing opportunities in the model.')}
+        ${slider('grappling_effect', 'Grappling effect', -1.5, 1.5, 'Depends on assumed opponent resistance.')}
+        ${slider('resistance', 'Opponent resistance', 0, 1, 'Scenario index from 0 to 1.')}
+        <details class="disclosure" id="advanced-settings"${openAdvanced ? ' open' : ''}>
+          <summary>Simulation settings</summary>
+          <div class="disclosure-body">
+            ${slider('counter_cost', 'Exposure cost', 0, 1, 'Penalty for changing the clinch and ground allocation.')}
+            ${slider('effect_half_width', 'Effect uncertainty', 0, 1, 'Half-width around each effect. The absolute effect plus this value must be at most 1.50.')}
+            <div class="field-grid">
+              <div class="field"><label for="draws">Monte Carlo draws</label><select id="draws">
+                ${[1000, 5000, 10000].map(value => `<option value="${value}"${selected(context.draws === value)}>${num(value, 0)}</option>`).join('')}
+              </select></div>
+              <div class="field"><label for="seed">Seed</label><input id="seed" type="number" min="0" max="4294967295" step="1" value="${esc(context.seed)}"></div>
+            </div>
+          </div>
+        </details>
+        <div class="setup-bottom"><span>${manual === null ? 'Historical baseline' : 'Manual baseline'} · <strong>${pct(profiles.baseline_probability)}</strong></span>
+          ${action('Run analysis', 'calculate')}</div>
+      </section>
+    </div>${buttons('', '', true)}`;
+}
+
+function reportView() {
+  return heading('Export analysis',
+    '') +
+    `<div class="note"><h2>${conclusion(currentResult)}</h2>
+      <p><strong>${currentResult.recommendation.robust ? 'Conditional preference within the tested range.' : 'No robust preference under these assumptions.'}</strong></p>
+      ${matchupBrief()}
+      <p>Cutoff ${dateLabel(currentResult.context.reference_date)} · ${num(currentResult.context.draws, 0)} draws · seed ${currentResult.context.seed}</p>
+      ${scenarioFacts(currentResult.scenario)}</div>
+    <section class="paper-section"><h2>Download</h2>
+    <div class="download-list">${[
+      ['html', 'Analysis report', 'Offline report with charts and tables.'],
+      ['zip', 'Analysis bundle', 'Report, inputs, and calculation tables.'],
+      ['csv', 'Strategy comparison', 'Strategy scores for a spreadsheet.'],
+      ['json', 'Analysis data', 'Inputs, tree, and sensitivity results.']
+    ].map(([key, title, text]) => `<button type="button" data-download="${key}"><span class="file-format">${key.toUpperCase()}</span>
+      <span><strong>${title}</strong><small>${text}</small></span>${icon('download')}</button>`).join('')}</div></section>
+    ${details('Data sources', `<p>Snapshot ${esc(meta.snapshot.dataset_version)} · ${num(meta.quality.retained_fights, 0)} included bouts.</p>
+      <ul>${meta.references.map(r => `<li><a href="${esc(r.url)}" target="_blank" rel="noreferrer">${esc(r.title)}</a></li>`).join('')}</ul>`)}
+    ${buttons('', '', true)}`;
+}
+
+function validateMatch() {
+  if (context.fighter_a_id === context.fighter_b_id) throw new Error('Choose two different fighters.');
+  if (manual !== null && (!(manual >= .01 && manual <= .99) || !context.reference_date)) {
+    throw new Error('Enter a probability from 1% to 99% and a valid cutoff date.');
+  }
+}
+
+async function run(button, pending, work) {
+  if (busy) return;
+  const label = button.innerHTML;
+  const controls = [...$('#content').querySelectorAll('button, select, input')].filter(control => !control.disabled);
+  busy = true;
+  drawNav();
+  message();
+  $('#content').setAttribute('aria-busy', 'true');
+  controls.forEach(control => { control.disabled = true; });
+  button.textContent = pending;
+  try { await work(); }
+  catch (error) { message(error.message); }
+  finally {
+    busy = false;
+    $('#content').removeAttribute('aria-busy');
+    controls.forEach(control => { control.disabled = false; });
+    button.innerHTML = label;
+    drawNav();
+  }
+}
+
+function setStep(index) {
+  step = index;
+  render();
+  focusHeading();
+}
+
+async function handleAction(button) {
+  switch (button.dataset.action) {
+    case 'back': go(step - 1); break;
+    case 'assumptions': go(2); break;
+    case 'report': go(4); break;
+    case 'edit': go(2); break;
+    case 'swap':
+      [context.fighter_a_id, context.fighter_b_id] = [context.fighter_b_id, context.fighter_a_id];
+      $('#focal').value = context.fighter_a_id;
+      $('#opponent').value = context.fighter_b_id;
+      invalidate(true);
+      refreshMatchup(['a', 'b']);
+      break;
+    case 'manual-mode':
+      manual = .5;
+      openContext = true;
+      invalidate(true);
+      setStep(0);
+      $('#manual').focus();
+      break;
+    case 'reset':
+      scenario = structuredClone(neutral);
+      context.seed = meta.context.seed;
+      context.draws = meta.context.draws;
+      invalidate();
+      render();
+      $('[data-action="reset"]').focus();
+      break;
+    case 'evidence':
+      await run(button, 'Loading records…', async () => {
+        validateMatch();
+        profiles ??= await request('evidence', state());
+        setStep(1);
+      });
+      break;
+    case 'calculate':
+      await run(button, 'Running analysis…', async () => {
+        if (Math.max(Math.abs(scenario.striking_effect), Math.abs(scenario.grappling_effect)) +
+          scenario.effect_half_width > 1.500001) {
+          throw new Error('Reduce the effect or uncertainty. Their sum must be at most 1.50.');
+        }
+        if (!Number.isInteger(context.seed) || context.seed < 0 || context.seed > 4294967295) {
+          throw new Error('Enter a whole-number seed between 0 and 4294967295.');
+        }
+        const config = state();
+        currentResult = await request('analyze', config);
+        applied = config;
+        activePlan = currentResult.recommendation.mean_leaders[0];
+        setStep(3);
+      });
+      break;
+    case 'retry': await boot(); break;
+  }
+}
+
+const contextFields = {
+  focal: 'fighter_a_id', opponent: 'fighter_b_id', division: 'weight_class',
+  rounds: 'scheduled_rounds', cutoff: 'reference_date', draws: 'draws', seed: 'seed'
+};
+
+$('#steps').addEventListener('click', event => {
+  const button = event.target.closest('[data-step]');
+  if (button && !button.disabled) go(Number(button.dataset.step));
+});
+
+$('#content').addEventListener('click', event => {
+  const button = event.target.closest('button');
+  if (!button || busy) return;
+  if (button.dataset.preset) chooseBout(button.dataset.preset);
+  if (button.dataset.action) void handleAction(button);
+  if (button.dataset.download && applied) {
+    void run(button, 'Preparing download…', async () => {
+      const ext = button.dataset.download;
+      const url = URL.createObjectURL(await request(ext, applied, true));
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'mma-analysis.' + ext;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10000);
+    });
+  }
+});
+
+$('#content').addEventListener('change', event => {
+  const {id, value} = event.target;
+  if (id === 'mode') {
+    manual = value === 'manual' ? .5 : null;
+    if (manual === null) context.reference_date = meta.context.reference_date;
+    invalidate(true);
+    render();
+    $('#mode').focus();
+  } else if (id === 'manual') {
+    manual = value === '' ? NaN : Number(value) / 100;
+    invalidate(true);
+  } else if (contextFields[id]) {
+    context[contextFields[id]] = ['rounds', 'draws', 'seed'].includes(id)
+      ? (value === '' ? NaN : Number(value)) : value;
+    invalidate(!['draws', 'seed'].includes(id));
+    if (step === 0) {
+      refreshMatchup(id === 'focal' ? ['a'] : id === 'opponent' ? ['b'] : []);
+      if (id === 'cutoff') $('#cutoff-label').textContent = dateLabel(value);
+    }
+  }
+});
+
+$('#content').addEventListener('input', event => {
+  const key = event.target.dataset.scenario;
+  if (!key) return;
+  scenario[key] = Number(event.target.value);
+  $('#out-' + key).textContent = num(scenario[key]);
+  invalidate();
+});
+
+$('#content').addEventListener('toggle', event => {
+  if (event.target.id === 'context-settings') openContext = event.target.open;
+  if (event.target.id === 'advanced-settings') openAdvanced = event.target.open;
+}, true);
+
+async function boot() {
+  const content = $('#content');
+  content.setAttribute('aria-busy', 'true');
+  content.innerHTML = matchupStage(true) + '<p class="loading-note" role="status">Loading fighter records…</p>';
+  message();
+  try {
+    meta = await request('metadata');
+    meta.fighterNames = new Map(meta.fighters.map(f => [f.id, f.name]));
+    meta.fighterIds = new Map(meta.fighters.map(f => [f.name, f.id]));
+    context = {...meta.context};
+    render();
+  } catch (error) {
+    content.innerHTML = '<div class="loading-state">' + heading('Fighter records unavailable', '') + action('Retry', 'retry') + '</div>';
+    message(error.message);
+  } finally { content.removeAttribute('aria-busy'); }
+}
+
 boot();

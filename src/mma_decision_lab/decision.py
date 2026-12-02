@@ -38,19 +38,33 @@ BOUNDS = {
 }
 
 
-def adjustments(config: ScenarioConfig, policies=POLICIES, striking=None, grappling=None):
-    """Shape (..., policies, responses); effects are C assumptions, not fitted values."""
+def allocation_differences(policies):
     allocation = np.array([p.allocation for p in policies])
     standing = allocation[:, 0] - REFERENCE_ALLOCATION[0]
     pressure = allocation[:, 1] + allocation[:, 2] - sum(REFERENCE_ALLOCATION[1:])
-    resistance = np.clip(config.resistance + RESPONSE_OFFSETS, 0, 1)
+    return standing, pressure
+
+
+def response_resistance(config):
+    return np.clip(config.resistance + RESPONSE_OFFSETS, 0, 1)
+
+
+def adjustment_components(config: ScenarioConfig, policies=POLICIES, striking=None, grappling=None):
+    standing, pressure = allocation_differences(policies)
+    resistance = response_resistance(config)
     s = np.asarray(config.striking_effect if striking is None else striking)
     g = np.asarray(config.grappling_effect if grappling is None else grappling)
     return (
-        s[..., None, None] * standing[:, None]
-        + g[..., None, None] * pressure[:, None] * (1 - 2 * resistance)
-        - config.counter_cost * np.abs(pressure[:, None]) * resistance
+        s[..., None, None] * standing[:, None],
+        g[..., None, None] * pressure[:, None] * (1 - 2 * resistance),
+        config.counter_cost * np.abs(pressure[:, None]) * resistance,
     )
+
+
+def adjustments(config: ScenarioConfig, policies=POLICIES, striking=None, grappling=None):
+    """Shape (..., policies, responses); effects are C assumptions, not fitted values."""
+    standing, pressure, exposure = adjustment_components(config, policies, striking, grappling)
+    return standing + pressure - exposure
 
 
 def conditional_probabilities(p0, config, policies=POLICIES):
@@ -86,6 +100,32 @@ def decision_tree(p0, config, policies=POLICIES):
                     }
                 )
     return pd.DataFrame(rows)
+
+
+def decision_trace(p0, config, policies=POLICIES):
+    """Record intermediate terms for each plan and opponent response."""
+    standing, pressure, exposure = adjustment_components(config, policies)
+    standing_delta, pressure_delta = allocation_differences(policies)
+    resistance = response_resistance(config)
+    p0_log_odds = logit(p0)
+    return pd.DataFrame(
+        [
+            {
+                "policy": policy.name,
+                "response": response,
+                "baseline_log_odds": p0_log_odds,
+                "striking_adjustment": standing[i, 0],
+                "grappling_adjustment": pressure[i, j],
+                "exposure_penalty": exposure[i, j],
+                "total_adjustment": standing[i, 0] + pressure[i, j] - exposure[i, j],
+                "standing_delta": standing_delta[i],
+                "pressure_delta": pressure_delta[i],
+                "resistance_index": resistance[j],
+            }
+            for i, policy in enumerate(policies)
+            for j, response in enumerate(RESPONSES)
+        ]
+    )
 
 
 def feasibility(profile_a, profile_b, division):

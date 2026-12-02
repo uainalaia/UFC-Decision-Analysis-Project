@@ -2,15 +2,15 @@
 
 **[Open MMA Lab](https://mma-lab.vercel.app)** · [Repository home](../README.md)
 
-The current web edition uses a Spanish five-step interface over the existing Python decision engine. Its burgundy identity, local IBM Plex fonts, contextual explanations and expandable details make the research easier to follow. These are actual application screenshots.
+The English web edition runs a five-step interface over the Python decision engine. The Matchup screen shows credited fighter portraits. The Analysis screen exposes the weighted calculation for each decision-tree branch, an interactive sensitivity map and a Monte Carlo histogram.
 
 ## Walkthrough
 
-1. **Elige el combate - Choose the matchup.** Select the focal fighter, opponent, division and three/five-round format. Open the date/mode section when an explicitly assumed starting probability is needed.
-2. **Revisa la evidencia - Review evidence.** Inspect retained earlier bouts and comparable striking/grappling rates. Missing observations are not invented as zeros; smoothed historical fractions are not forecasts of the next fight.
-3. **Plantea tus supuestos - Declare assumptions.** Compare three fixed allocations. Start with neutral effects, then change coefficients deliberately. Effect and exposure-cost coefficients use log-odds; resistance is an assumed 0-1 index, not a measured defense percentage. Advanced controls expose uncertainty, draw count and seed.
-4. **Compara estrategias - Compare strategies.** Run the scenario. Read the mean and central integration band, then expand regret, sensitivity, validation and the decision tree. A larger mean is distinct from a robust tactical preference.
-5. **Guarda tu análisis - Save the record.** Export the last completed calculation. HTML supports offline reading with embedded fonts and SVG charts; CSV gives the summary table; JSON retains structured results; ZIP includes the report and reproducibility tables.
+1. **Matchup.** Select the focal fighter, opponent, division and scheduled rounds. Open **Data cutoff** to enter an explicitly assumed starting probability or use a different date.
+2. **Evidence.** Inspect prior bouts, sample sizes, historical rates and the starting win probability.
+3. **Scenario.** Compare the three opportunity allocations and set the assumed effects and resistance. Effects and exposure cost use log-odds. Resistance is a scenario index from 0 to 1. **Simulation settings** exposes cost, uncertainty, draw count and seed.
+4. **Analysis.** Select a plan and an opponent response in **Decision tree** to inspect their weighted contribution. Compare the Monte Carlo distributions and paired differences. Click a **Sensitivity** cell to compare plans under that combination of assumptions, then review the robustness checks.
+5. **Export.** Download the last completed calculation. HTML embeds fonts and charts for offline reading. CSV contains the strategy summary. JSON includes inputs, tree and sensitivity. ZIP bundles the report and reproducibility tables.
 
 ![Current web results and uncertainty](screenshots/web-results.png)
 
@@ -20,11 +20,11 @@ The default example is Khabib Nurmagomedov against Conor McGregor, before 2018-1
 
 | Capability | Guided web | Local research edition |
 |---|---|---|
-| Interface | Five steps in Spanish | Eight detailed Streamlit views in English |
+| Interface | Five guided steps in English | Eight detailed Streamlit views in English |
 | Historical baseline | Prepared model with fixed 2018-10-06 cutoff | Prepared model or explicit training for a supported cutoff |
 | Other dates | Scenario-only baseline assumed by the user | Scenario-only or explicitly prepared historical model |
 | Simulation | 1,000 / 5,000 / 10,000 draws in the interface; API capped at 10,000 | Wider research controls within engine bounds |
-| Sensitivity | Default diagnostics in results and JSON/ZIP | Additional editable ranges and grid exploration |
+| Sensitivity | Interactive default two-variable grid, one-variable results and JSON/ZIP export | Additional editable axes and ranges |
 | Snapshot import and model training | Not exposed in the guided interface | Available explicitly |
 | Exports | HTML, CSV, JSON and ZIP | HTML, CSV, JSON and ZIP with research plotting tools |
 
@@ -41,7 +41,7 @@ python -m venv .venv
 ./.venv/Scripts/python.exe scripts/serve_web.py
 ```
 
-Open `http://127.0.0.1:8510/`. Stop the server with Ctrl+C. On macOS/Linux, replace the executable path with `.venv/bin/python`.
+Open `http://127.0.0.1:8510/`. Stop the server with Ctrl+C. Use `--port 0 --open` to open the app on an available port. On macOS/Linux, replace the executable path with `.venv/bin/python`.
 
 Preparation copies public interface assets into `public/`. It obtains archive files from pinned upstream URLs, verifies each SHA-256 hash and writes the local snapshot under `web/research/data/`. The numeric model is tracked in `web/research/models/baseline.json`; no training command is needed for the default web example. Keep the source license and provenance with the archive.
 
@@ -49,7 +49,9 @@ Preparation copies public interface assets into `public/`. It obtains archive fi
 
 The project is named **mma-lab**, with public domain **mma-lab.vercel.app**. Administration requires the owner's Vercel account. Share the public application link with readers rather than a deployment-specific URL.
 
-The root `vercel.json` defines the Python function, the `/api/index` rewrite and the public build output. The build runs `python scripts/prepare_web.py`. `requirements.txt` lists inference dependencies; research extras add Streamlit, scikit-learn and Plotly for local work.
+The root `vercel.json` defines the Python function, the `/api/index` rewrite and the public build output. For a CLI release, run `python scripts/prepare_web.py` in the deployment directory before upload so that Vercel discovers the generated `public/` directory. Confirm the upload includes the English static assets and the Python API. The Vercel build checks the pinned archive and regenerates the assets. `requirements.txt` lists inference dependencies; research extras add Streamlit, scikit-learn and Plotly for local work.
+
+A release check should load the production homepage, run the neutral and alternative scenarios, and download the HTML report. For the expected results, see [the example in the README](../README.md#the-five-step-workflow).
 
 The frontend calls `api/index.py` for metadata, evidence, calculations and exports. `api/web_reports.py` produces the web's autonomous HTML and ZIP reports. These adapters call `src/mma_decision_lab/` rather than implementing another tactical model in JavaScript.
 

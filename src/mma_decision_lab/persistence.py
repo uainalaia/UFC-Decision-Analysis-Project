@@ -27,6 +27,24 @@ class NumericLogistic:
         p = expit(np.nan_to_num(x, nan=0) / self.scales @ self.coefficients)
         return np.column_stack([1 - p, p])
 
+    def explain(self, differences):
+        scaled = np.nan_to_num(differences, nan=0) / self.scales
+        return {
+            "features": [
+                {
+                    "feature": feature,
+                    "difference": difference,
+                    "scaled_difference": value,
+                    "coefficient": coefficient,
+                    "contribution": value * coefficient,
+                }
+                for feature, difference, value, coefficient in zip(
+                    FEATURES, differences, scaled, self.coefficients, strict=True
+                )
+            ],
+            "score": float(scaled @ self.coefficients),
+        }
+
 
 def save_numeric_model(baseline, path: Path):
     def encode(model):

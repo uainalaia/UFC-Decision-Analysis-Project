@@ -52,14 +52,14 @@ def test_web_matches_existing_engine_under_non_neutral_assumptions(payload):
 def test_web_rejects_reusing_model_for_another_cutoff(payload):
     case = copy.deepcopy(payload)
     case["context"]["reference_date"] = "2015-01-01"
-    with pytest.raises(ValueError, match="fecha"):
+    with pytest.raises(ValueError, match="cutoff date"):
         calculate(case)
 
 
 def test_web_limits_computation(payload):
     case = copy.deepcopy(payload)
     case["context"]["draws"] = 100000
-    with pytest.raises(ValueError, match="10 000"):
+    with pytest.raises(ValueError, match="10,000"):
         calculate(case)
 
 
@@ -74,13 +74,13 @@ def test_scenario_baseline_has_no_empirical_support(payload):
 def test_web_exports_are_offline_and_preserve_the_record(payload):
     result = calculate(payload)
     html = html_report(result)
-    assert '<html lang="es">' in html
+    assert '<html lang="en">' in html
     assert "<svg " in html
     assert "data:font/woff2;base64," in html
     assert "<script src=" not in html
     with zipfile.ZipFile(io.BytesIO(export_bundle(result))) as archive:
         record = json.loads(archive.read("analysis.json"))
         assert record["context"] == result["context"]
-        assert {"informe.html", "tree.csv", "two_way.csv", "pairwise.csv"} <= set(
+        assert {"report.html", "tree.csv", "two_way.csv", "pairwise.csv"} <= set(
             archive.namelist()
         )

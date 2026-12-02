@@ -1,6 +1,6 @@
 # MMA Decision Lab
 
-An educational decision-support tool for comparing MMA tactical priorities under explicit assumptions. Created by **Omar** for SIE 422. The current web edition guides users through five steps in Spanish, with explanations of each decision-analysis concept.
+MMA Decision Lab compares pre-fight tactical priorities under explicit assumptions. The English web app shows how historical evidence, the decision tree, simulation, and sensitivity lead to a conditional result.
 
 **[Open MMA Lab](https://mma-lab.vercel.app)** · **[One-page project update (English PDF)](output/pdf/MMA_Lab_Project_Progress_Brief.pdf)** · **[Web guide and setup](docs/WEB.md)**
 
@@ -16,34 +16,22 @@ Tactical effects are assumptions, not identified causal effects. A higher averag
 
 | Step | What you do | Decision-analysis concept |
 |---|---|---|
-| 1. Choose the matchup | Select the focal fighter, opponent, division and scheduled rounds. | Decision context and evidence cutoff |
-| 2. Review the evidence | Compare sample sizes and earlier-date rates. | Observations versus estimates |
-| 3. Declare assumptions | Compare three allocations and set tactical effects and uncertainty. | Alternatives, scenarios and chance branches |
-| 4. Compare strategies | Read utilities and inspect uncertainty, regret, sensitivity and validation. | Expected utility and robustness |
-| 5. Save the analysis | Download the result with its assumptions, seed and provenance. | Reproducibility and transparent reasoning |
+| 1. Matchup | Select the focal fighter, opponent, division and scheduled rounds. | Decision context and evidence cutoff |
+| 2. Evidence | Review earlier records and the starting win probability. | Observations and estimates |
+| 3. Scenario | Compare three allocations and set tactical effects and uncertainty. | Alternatives, assumptions and chance branches |
+| 4. Analysis | Inspect the weighted decision tree, Monte Carlo histogram, sensitivity map and robustness checks. | Expected utility and robustness |
+| 5. Export | Download the result with its assumptions, seed and provenance. | Reproducibility |
 
 <details>
-<summary>See the evidence, assumptions, results and export screens</summary>
-
-**Review evidence**
-
-![Earlier-date fighter comparison](docs/screenshots/web-evidence.png)
-
-**Declare assumptions**
-
-![Three static tactical allocations](docs/screenshots/web-assumptions.png)
-
-**Compare strategies**
+<summary>See the strategy comparison</summary>
 
 ![Neutral scenario: equal utilities and no robust preference](docs/screenshots/web-results.png)
-
-**Save the record**
-
-![Research record and export formats](docs/screenshots/web-report.png)
 
 </details>
 
 The default example is **Khabib Nurmagomedov vs. Conor McGregor, before 6 October 2018**, Lightweight, five rounds. Both profiles contain ten retained earlier bouts; the entire target calendar date is excluded. The web's prepared historical model has this fixed cutoff. Other dates use an explicitly assumed baseline in scenario-only mode. Historical prediction requires two earlier retained bouts for each fighter and a matching last recorded division.
+
+To reproduce the presentation example, run the default neutral scenario with 5,000 draws and seed 422. All three plans average 68.79%. Then set **Grappling effect** to **1.00** and **Opponent resistance** to **0.20**. The means become 72.31% for Grappling, 69.40% for Balanced and 65.62% for Striking. The conclusion still reports no robust preference under the tested assumptions.
 
 ## Run the guided web locally
 
@@ -58,7 +46,7 @@ python -m venv .venv
 ./.venv/Scripts/python.exe scripts/serve_web.py
 ```
 
-Open **http://127.0.0.1:8510/**. On macOS/Linux, replace the executable path with `.venv/bin/python`.
+Open **http://127.0.0.1:8510/**. On Windows, after installing the dependencies, `Abrir MMA Lab.cmd` prepares the assets and opens the app on an available port. On macOS/Linux, replace the executable path with `.venv/bin/python`.
 
 Preparation builds `public/`, downloads the archive pinned by the snapshot manifest and checks its SHA-256 hashes. Raw CSVs, generated assets, environments, credentials and signing material are excluded from Git. The prepared web baseline is tracked as numeric JSON in `web/research/models/baseline.json`.
 
@@ -103,6 +91,7 @@ Tests cover temporal exclusion, numeric model persistence, utilities, reproducib
 - [Architecture and edition boundaries](docs/ARCHITECTURE.md)
 - [Reproducing an analysis](docs/REPRODUCIBILITY.md)
 - [Mathematical methodology](docs/METHODOLOGY.md) and [data dictionary](docs/DATA_DICTIONARY.md)
+- [Web design and fighter photo credits](docs/WEB_DESIGN_BRIEF.md)
 - [Model card](docs/MODEL_CARD.md) and [validation records](docs/VALIDATION.md)
 - [Development log](docs/DEVELOPMENT_LOG.md)
 - [Earlier Streamlit redesign and visual review](docs/REDESIGN_V2_VALIDATION.md)

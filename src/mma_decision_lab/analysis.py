@@ -10,8 +10,8 @@ from zoneinfo import ZoneInfo
 import numpy as np
 
 from .config import VERSION
-from .decision import decision_tree, expected_utilities, feasibility
-from .features import build_fighter_profile, matchup_features
+from .decision import decision_trace, decision_tree, expected_utilities, feasibility
+from .features import build_fighter_profile, long_history, matchup_features
 from .schemas import AnalysisContext, ScenarioConfig
 from .sensitivity import one_way, recommendation, tornado, two_way
 from .simulation import simulate
@@ -40,8 +40,9 @@ def analyze(
     modified_at="Initial defaults or CLI configuration",
     runtime_packages=None,
 ):
-    a = build_fighter_profile(dataset, context.fighter_a_id, context.reference_date)
-    b = build_fighter_profile(dataset, context.fighter_b_id, context.reference_date)
+    history = long_history(dataset)
+    a = build_fighter_profile(dataset, context.fighter_a_id, context.reference_date, history)
+    b = build_fighter_profile(dataset, context.fighter_b_id, context.reference_date, history)
     warnings = feasibility(a, b, context.weight_class)
     empirically_eligible = all(
         p["sufficient_history"] and p["last_division"] == context.weight_class for p in (a, b)
@@ -56,6 +57,7 @@ def analyze(
             "supported": False,
             "status": "No empirical validation attaches to a user-entered baseline.",
         }
+        baseline_trace = None
     else:
         if not empirically_eligible:
             raise ValueError(
@@ -65,6 +67,8 @@ def analyze(
             raise ValueError("A baseline evaluated strictly before this reference date is required")
         x = matchup_features(a, b)
         p0 = baseline.predict(x)
+        explain = getattr(baseline, "explain", None)
+        baseline_trace = explain(x) if explain else None
         samples = baseline.predict_draws(x)
         if samples.size == 0:
             samples = np.array([p0])
@@ -97,6 +101,7 @@ def analyze(
         .fighter_name.loc[[context.fighter_a_id, context.fighter_b_id]]
         .tolist(),
         "baseline_probability": p0,
+        "baseline_trace": baseline_trace,
         "baseline_parameter_interval": np.quantile(samples, [0.025, 0.975]).tolist(),
         "baseline_draw_count": len(samples),
         "baseline_evaluation": evaluation,
@@ -126,6 +131,7 @@ def analyze(
         "parameter_provenance": parameter_provenance(config, modified_at),
         "warnings": warnings,
         "tree": decision_tree(p0, config),
+        "tree_trace": decision_trace(p0, config),
         "deterministic_utilities": expected_utilities(p0, config).tolist(),
         "simulation": simulation,
         "one_way": line,

@@ -92,6 +92,7 @@ def simulate(p0, baseline_samples, config, draws=5000, seed=422, policies=POLICI
                 }
             )
     checkpoints = sorted({max(100, draws // 10), draws // 2, draws})
+    histogram_edges = np.linspace(0, 1, 41)
     convergence = pd.DataFrame(
         [
             {
@@ -109,4 +110,23 @@ def simulate(p0, baseline_samples, config, draws=5000, seed=422, policies=POLICI
         "utilities": utilities,
         "pairwise": pd.DataFrame(pairwise),
         "convergence": convergence,
+        "histogram": {
+            "edges": histogram_edges,
+            "counts": [
+                np.histogram(utilities[:, i], bins=histogram_edges)[0]
+                for i in range(len(policies))
+            ],
+        },
+        "sample_draws": pd.DataFrame(
+            [
+                {
+                    "draw": i + 1,
+                    "baseline": baseline[i],
+                    "striking_effect": striking[i],
+                    "grappling_effect": grappling[i],
+                    **{policy.name: utilities[i, j] for j, policy in enumerate(policies)},
+                }
+                for i in range(min(5, draws))
+            ]
+        ),
     }
